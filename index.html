@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>For You, Manu 💖</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1b2b1f;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Courier New', monospace;
+    }
+    #gameWrapper {
+      position: relative;
+      width: 360px;
+      background: #0f1a12;
+      border: 4px solid #4caf50;
+      padding: 12px;
+      box-shadow: 0 0 40px rgba(76,175,80,0.3);
+    }
+    canvas {
+      width: 340px;
+      height: 240px;
+      background: linear-gradient(#6b8e23 0%, #4c7023 100%);
+      image-rendering: pixelated;
+      display: block;
+    }
+    #ui {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: #e8ffe8;
+    }
+    #message {
+      margin-top: 12px;
+      background: rgba(0,0,0,0.7);
+      padding: 12px;
+      line-height: 1.4;
+      display: none;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+    }
+    .button {
+      background: #4caf50;
+      border: none;
+      color: #0f1a12;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .button:hover {
+      background: #66bb6a;
+    }
+  </style>
+</head>
+<body>
+<div id="gameWrapper">
+  <canvas id="game" width="340" height="240"></canvas>
+  <div id="ui">
+    <div>❤ Health: <span id="health">5</span></div>
+    <div>Enemies left: <span id="enemies">6</span></div>
+  </div>
+  <div class="controls">
+    <button class="button" id="up">⬆</button>
+    <button class="button" id="down">⬇</button>
+    <button class="button" id="left">⬅</button>
+    <button class="button" id="right">➡</button>
+    <button class="button" id="shoot">💥</button>
+  </div>
+  <div id="message"></div>
+  <button id="restart" style="display:none">Play Again</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game')
+const ctx = canvas.getContext('2d')
+
+const TILE = 16
+let health, enemies, player, enemyList, bullets, enemyBullets, gameOver, flowers, trees
+
+const playerImg = new Image()
+const enemyImg = new Image()
+let imagesLoaded = 0
+
+// Add URLs for images
+playerImg.src = 'https://i.postimg.cc/65Q3DFxR/Screenshot-2024-09-07-215753.png'
+enemyImg.src = 'https://i.postimg.cc/WzzvHLqv/IMG-20250509-003117-998.jpg'
+
+playerImg.onload = imageLoaded
+enemyImg.onload = imageLoaded
+
+function imageLoaded(){
+  imagesLoaded++
+  if(imagesLoaded===2){
+    reset()
+    loop()
+  }
+}
+
+function reset(){
+  health = 5
+  enemies = 6
+  player = {x:150, y:110, width:16, height:16}
+  bullets = []
+  enemyBullets = []
+  enemyList = []
+  flowers = []
+  trees = []
+  gameOver = false
+  document.getElementById('message').style.display = 'none'
+  document.getElementById('restart').style.display = 'none'
+  spawnTrees(10)
+  spawnEnemies()
+  updateUI()
+}
+
+function spawnTrees(n){
+  for(let i=0;i<n;i++){
+    trees.push({
+      x: Math.random()*300 + 20,
+      y: Math.random()*180 + 20,
+      width: 20,
+      height: 30
+    })
+  }
+}
+
+function spawnEnemies(){
+  for(let i=0;i<enemies;i++){
+    enemyList.push({
+      x: Math.random()*280 + 20,
+      y: Math.random()*200 + 20,
+      cooldown: Math.random()*100,
+      dx: (Math.random()<0.5?1:-1),
+      dy: (Math.random()<0.5?1:-1)
+    })
+  }
+}
+
+function updateUI(){
+  document.getElementById('health').textContent = health
+  document.getElementById('enemies').textContent = enemyList.length
+}
+
+// Controls
+document.getElementById('up').onclick = () => movePlayer(0,-TILE)
+document.getElementById('down').onclick = () => movePlayer(0,TILE)
+document.getElementById('left').onclick = () => movePlayer(-TILE,0)
+document.getElementById('right').onclick = () => movePlayer(TILE,0)
+document.getElementById('shoot').onclick = shoot
+
+function movePlayer(dx,dy){
+  let nx = player.x + dx
+  let ny = player.y + dy
+  if(!trees.some(t=>rectIntersect(nx,ny,player.width,player.height,t.x,t.y,t.width,t.height))){
+    player.x = nx
+    player.y = ny
+  }
+}
+
+function shoot(){
+  if(player) bullets.push({x:player.x+6,y:player.y+6})
+}
+
+function enemyShoot(enemy){
+  if(enemy) enemyBullets.push({x:enemy.x+6,y:enemy.y+6})
+}
+
+function rectIntersect(x1,y1,w1,h1,x2,y2,w2,h2){
+  return !(x1+w1< x2 || x1 > x2+w2 || y1+h1<y2 || y1>y2+h2)
+}
+
+// Draw functions
+function drawPlayer(){ if(playerImg.complete && player) ctx.drawImage(playerImg,player.x,player.y,16,16)}
+function drawEnemies(){ enemyList.forEach(e=>{if(enemyImg.complete && e) ctx.drawImage(enemyImg,e.x,e.y,16,16)})}
+function drawBullets(){
+  bullets.forEach(b=>{
+    b.y-=4
+    if(trees.some(t=>rectIntersect(b.x,b.y,4,4,t.x,t.y,t.width,t.height))){
+      bullets = bullets.filter(bl=>bl!==b)
+    } else {
+      ctx.fillStyle='#fff'
+      ctx.fillRect(b.x,b.y,4,4)
+    }
+  })
+  enemyBullets.forEach(b=>{
+    b.y+=3
+    if(trees.some(t=>rectIntersect(b.x,b.y,4,4,t.x,t.y,t.width,t.height))){
+      enemyBullets = enemyBullets.filter(bl=>bl!==b)
+    } else {
+      ctx.fillStyle='#ffbaba'
+      ctx.fillRect(b.x,b.y,4,4)
+    }
+  })
+}
+
+function drawFlowers(){
+  flowers.forEach((f,i)=>{
+    ctx.fillStyle=f.color
+    ctx.fillRect(f.x,f.y,4,4)
+    f.life--
+    if(f.life<=0) flowers.splice(i,1)
+  })
+}
+
+function drawTrees(){
+  ctx.fillStyle='#2e8b57'
+  trees.forEach(t=>{
+    ctx.fillRect(t.x,t.y,t.width,t.height)
+  })
+}
+
+function moveEnemies(){
+  enemyList.forEach(e=>{
+    e.x += e.dx
+    e.y += e.dy
+    if(e.x<0||e.x>324) e.dx*=-1
+    if(e.y<0||e.y>224) e.dy*=-1
+    trees.forEach(t=>{
+      if(rectIntersect(e.x,e.y,16,16,t.x,t.y,t.width,t.height)){
+        e.dx*=-1
+        e.dy*=-1
+        e.x += e.dx
+        e.y += e.dy
+      }
+    })
+  })
+}
+
+function collisions(){
+  bullets = bullets.filter(b=>{
+    if(!b) return false
+    for(let i=0;i<enemyList.length;i++){
+      const e=enemyList[i]
+      if(e && Math.abs(b.x-e.x)<10 && Math.abs(b.y-e.y)<10){
+        enemyList.splice(i,1)
+        for(let j=0;j<5;j++){
+          flowers.push({x:e.x+Math.random()*12,y:e.y+Math.random()*12,color:'#ff69b4',life:30})
+        }
+        updateUI()
+        return false
+      }
+    }
+    return true
+  })
+
+  enemyBullets = enemyBullets.filter(b=>{
+    if(!b||!player) return false
+    if(Math.abs(b.x-player.x)<10 && Math.abs(b.y-player.y)<10){
+      health--
+      updateUI()
+      if(health<=0) endGame(false)
+      return false
+    }
+    return true
+  })
+
+  if(enemyList.length===0) endGame(true)
+}
+
+function endGame(win){
+  gameOver = true
+  const msg = document.getElementById('message')
+  msg.style.display='block'
+  document.getElementById('restart').style.display='block'
+  if(win){
+    msg.innerHTML=`You did it, meri jaan. Every step, every move, every bullet you fired—it’s like I’m cheering for you right here. I know last night was rough, and I wish I could take all that weight from your shoulders. Thank you for playing, thank you for being you. Finally, now it’s my turn to come to you, to say sorry from the heart, to hug you in this little world I made just for us. ❤️`
+  } else {
+    msg.innerHTML=`It’s okay, meri jaan. You tried, you fought, and that’s all that matters. Even if the match ends here, remember I’m always with you, cheering for you. I’m sorry for last night. I love you more than this little game can show, and I’ll never stop choosing you—even when things feel heavy or unfair. 💖`
+  }
+}
+
+function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  drawTrees()
+  drawPlayer()
+  moveEnemies()
+  drawEnemies()
+  drawBullets()
+  drawFlowers()
+
+  enemyList.forEach(e=>{
+    e.cooldown--
+    if(e.cooldown<=0){ enemyShoot(e); e.cooldown=60+Math.random()*60 }
+  })
+
+  collisions()
+  if(!gameOver) requestAnimationFrame(loop)
+}
+
+document.getElementById('restart').onclick=()=>{reset(); loop()}
+</script>
+</body>
+</html>
